@@ -7,7 +7,8 @@
       "namespace": "android_app",
       "package_name": "net.helpsec.myhome.twa",
       "sha256_cert_fingerprints": [
-        "DE:24:72:AF:37:47:4F:B4:02:BC:C9:50:2A:FB:0A:D2:E9:5B:37:7E:19:8F:FC:26:DA:69:C8:13:2D:17:CE:87"
+        "DE:24:72:AF:37:47:4F:B4:02:BC:C9:50:2A:FB:0A:D2:E9:5B:37:7E:19:8F:FC:26:DA:69:C8:13:2D:17:CE:87",
+        "50:5B:89:B5:74:FA:16:CF:EA:E3:C3:CA:25:E7:44:DA:D9:CA:4A:D5:70:88:BD:CB:CD:B5:02:A3:D5:93:B9:99"
       ]
     }
   }
