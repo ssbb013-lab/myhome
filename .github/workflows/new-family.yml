@@ -1,25 +1,12 @@
 name: New family
 
-# הקמת התקנה חדשה של בית נוצץ למשפחה: Actions > New family > Run workflow
+# מופעל אוטומטית ממרכז הניהול (admin) אחרי שנוצרה רשומת משפחה. אפשר גם ידנית עם slug קיים.
 on:
   workflow_dispatch:
     inputs:
       slug:
-        description: "מזהה באנגלית (אותיות קטנות/מספרים/מקף), ישמש גם לכתובת. לדוגמה: cohen"
+        description: "מזהה המשפחה (כפי שנוצר במרכז הניהול)"
         required: true
-      family_name:
-        description: "שם המשפחה כפי שיוצג. לדוגמה: משפחת כהן"
-        required: true
-      children:
-        description: "ילדים: שם:גיל מופרדים בפסיק. לדוגמה: דני:8, נועה:5, יוסי:2"
-        required: true
-      username:
-        description: "שם משתמש משפחתי לכניסה"
-        required: true
-      domain:
-        description: "כתובת (אופציונלי). ריק = <slug>.helpsec.net. 'none' = רק pages.dev"
-        required: false
-        default: ""
 
 permissions:
   contents: write
@@ -33,63 +20,41 @@ jobs:
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      REGISTRY_KV_ID: ${{ secrets.REGISTRY_KV_ID }}
       SLUG: ${{ inputs.slug }}
     steps:
       - uses: actions/checkout@v4
 
-      - name: Validate input
-        env:
-          FAMILY_NAME: ${{ inputs.family_name }}
-          CHILDREN: ${{ inputs.children }}
+      - name: Validate
         run: |
-          [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || { echo "::error::CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID secrets are missing"; exit 1; }
-          [[ "$SLUG" =~ ^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$ ]] || { echo "::error::slug must be 3-30 chars: a-z 0-9 -"; exit 1; }
-          [ ! -f "families/$SLUG.json" ] || { echo "::error::family '$SLUG' already exists"; exit 1; }
-          python3 - <<'PY'
-          import json, os, sys
-          kids = []
-          for i, part in enumerate([p.strip() for p in os.environ["CHILDREN"].replace("،", ",").split(",") if p.strip()], 1):
-              name, _, age = part.partition(":")
-              age = int(age) if age.strip().isdigit() else 0
-              emoji = "👶" if age <= 2 else ("🧑" if age >= 12 else "🙂")
-              kids.append({"id": f"kid{i}", "name": name.strip()[:40], "age": age, "emoji": emoji})
-          if not kids or not os.environ["FAMILY_NAME"].strip():
-              sys.exit("family_name and at least one child are required")
-          cfg = {"name": os.environ["FAMILY_NAME"].strip()[:60], "children": kids}
-          open(os.environ["RUNNER_TEMP"] + "/family-config.json", "w", encoding="utf-8").write(json.dumps(cfg, ensure_ascii=False))
-          print(f"{len(kids)} children")
-          PY
+          for v in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID REGISTRY_KV_ID; do [ -n "${!v}" ] || { echo "::error::secret $v is missing"; exit 1; }; done
+          [[ "$SLUG" =~ ^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$ ]] || { echo "::error::invalid slug"; exit 1; }
+          [ ! -f "families/$SLUG.json" ] || { echo "::error::family '$SLUG' already deployed"; exit 1; }
+          npx -y wrangler@4 kv key get "family:$SLUG" --namespace-id "$REGISTRY_KV_ID" --remote > "$RUNNER_TEMP/entry.json"
+          jq -e '.slug and .name and (.children|length>0) and .auth.hash' "$RUNNER_TEMP/entry.json" > /dev/null \
+            || { echo "::error::registry entry family:$SLUG is missing or incomplete - create the family in the admin center first"; exit 1; }
 
-      - name: Create D1 database
+      - name: Create D1 database with schema and template
         run: |
           npx -y wrangler@4 d1 create "myhome-$SLUG"
           D1_ID=$(npx -y wrangler@4 d1 list --json | jq -r --arg n "myhome-$SLUG" '.[] | select(.name==$n) | .uuid')
-          [ -n "$D1_ID" ] || { echo "::error::could not find created D1 database"; exit 1; }
+          [ -n "$D1_ID" ] || { echo "::error::D1 database not found after create"; exit 1; }
           echo "D1_ID=$D1_ID" >> "$GITHUB_ENV"
           npx -y wrangler@4 d1 execute "myhome-$SLUG" --remote --file schema.sql --yes
+          if jq -e '.seed.state | type=="object"' "$RUNNER_TEMP/entry.json" > /dev/null; then
+            STATE=$(jq -c '.seed.state' "$RUNNER_TEMP/entry.json" | sed "s/'/''/g")
+            printf "UPDATE app_state SET data='%s', revision=revision+1 WHERE id=1;\n" "$STATE" > "$RUNNER_TEMP/seed.sql"
+            npx -y wrangler@4 d1 execute "myhome-$SLUG" --remote --file "$RUNNER_TEMP/seed.sql" --yes
+            echo "template applied"
+          fi
 
-      - name: Create R2 bucket
-        run: npx -y wrangler@4 r2 bucket create "myhome-$SLUG-images"
-
-      - name: Create Pages project
-        run: npx -y wrangler@4 pages project create "myhome-$SLUG" --production-branch main
-
-      - name: Set family secrets
-        env:
-          USERNAME_IN: ${{ inputs.username }}
+      - name: Create R2 bucket and Pages project
         run: |
-          PASSWORD=$(openssl rand -base64 18 | tr -d '/+=' | cut -c1-14)
-          echo "::add-mask::$PASSWORD"
-          P="myhome-$SLUG"
-          w() { npx -y wrangler@4 pages secret put "$1" --project-name "$P"; }
-          cat "$RUNNER_TEMP/family-config.json" | w FAMILY_CONFIG
-          printf '%s' "$USERNAME_IN" | w FAMILY_USERNAME
-          printf '%s' "$PASSWORD" | w FAMILY_PASSWORD
-          openssl rand -hex 32 | tr -d '\n' | w FAMILY_SESSION_SECRET
-          mkdir -p "$RUNNER_TEMP/login"
-          printf 'בית נוצץ - %s\nכתובת: %s\nשם משתמש: %s\nסיסמה: %s\n' "$SLUG" "PENDING_URL" "$USERNAME_IN" "$PASSWORD" > "$RUNNER_TEMP/login/login.txt"
+          npx -y wrangler@4 r2 bucket create "myhome-$SLUG-images"
+          npx -y wrangler@4 pages project create "myhome-$SLUG" --production-branch main
+          openssl rand -hex 32 | tr -d '\n' | npx -y wrangler@4 pages secret put FAMILY_SESSION_SECRET --project-name "myhome-$SLUG"
 
-      - name: Register family and deploy
+      - name: Register and deploy
         run: |
           jq -n --arg slug "$SLUG" --arg id "$D1_ID" \
             '{slug:$slug, project:("myhome-"+$slug), d1_name:("myhome-"+$slug), d1_id:$id, r2_bucket:("myhome-"+$slug+"-images")}' \
@@ -97,15 +62,13 @@ jobs:
           ./scripts/deploy-family.sh "$SLUG"
 
       - name: Custom domain
-        env:
-          DOMAIN_IN: ${{ inputs.domain }}
         run: |
+          DOMAIN=$(jq -r '.domain // empty' "$RUNNER_TEMP/entry.json")
+          DOMAIN="${DOMAIN:-$SLUG.myhome.helpsec.net}"
           URL="https://myhome-$SLUG.pages.dev"
-          if [ "$DOMAIN_IN" != "none" ]; then
-            DOMAIN="${DOMAIN_IN:-$SLUG.helpsec.net}"
+          if [ "$DOMAIN" != "none" ]; then
             api() { curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" "$@"; }
-            api -X POST "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/myhome-$SLUG/domains" \
-              --data "{\"name\":\"$DOMAIN\"}" | jq -c '{success, errors}'
+            api -X POST "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/myhome-$SLUG/domains" --data "{\"name\":\"$DOMAIN\"}" | jq -c '{success, errors}'
             ZONE=$(echo "$DOMAIN" | awk -F. '{print $(NF-1)"."$NF}')
             ZONE_ID=$(api "https://api.cloudflare.com/client/v4/zones?name=$ZONE" | jq -r '.result[0].id // empty')
             if [ -n "$ZONE_ID" ]; then
@@ -113,13 +76,17 @@ jobs:
                 --data "{\"type\":\"CNAME\",\"name\":\"$DOMAIN\",\"content\":\"myhome-$SLUG.pages.dev\",\"proxied\":true}" | jq -c '{success, errors}'
               URL="https://$DOMAIN"
             else
-              echo "::warning::zone $ZONE not found in this account - add the DNS record manually"
+              echo "::warning::zone $ZONE not in this account - add DNS manually"
             fi
           fi
-          sed -i "s#PENDING_URL#$URL#" "$RUNNER_TEMP/login/login.txt"
-          echo "### ✅ משפחה חדשה: $SLUG" >> "$GITHUB_STEP_SUMMARY"
-          echo "כתובת: $URL (ה-SSL של כתובת חדשה יכול לקחת כמה דקות)" >> "$GITHUB_STEP_SUMMARY"
-          echo "פרטי הכניסה בקובץ family-$SLUG-login (נמחק אוטומטית אחרי יום)." >> "$GITHUB_STEP_SUMMARY"
+          echo "URL=$URL" >> "$GITHUB_ENV"
+
+      - name: Mark family active
+        run: |
+          jq --arg url "$URL" --arg now "$(date -u +%FT%TZ)" '.status="active" | .url=$url | .provisionedAt=$now | del(.seed) | del(.provisionError)' \
+            "$RUNNER_TEMP/entry.json" > "$RUNNER_TEMP/entry-new.json"
+          npx -y wrangler@4 kv key put "family:$SLUG" --path "$RUNNER_TEMP/entry-new.json" --namespace-id "$REGISTRY_KV_ID" --remote
+          echo "### ✅ $SLUG: $URL" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Commit family record
         run: |
@@ -129,8 +96,9 @@ jobs:
           git commit -m "Add family $SLUG [skip ci]"
           git push
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: family-${{ inputs.slug }}-login
-          path: ${{ runner.temp }}/login/login.txt
-          retention-days: 1
+      - name: Report failure to registry
+        if: failure()
+        run: |
+          [ -s "$RUNNER_TEMP/entry.json" ] || exit 0
+          jq --arg run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" '.status="error" | .provisionError=$run' "$RUNNER_TEMP/entry.json" > "$RUNNER_TEMP/entry-err.json"
+          npx -y wrangler@4 kv key put "family:$SLUG" --path "$RUNNER_TEMP/entry-err.json" --namespace-id "$REGISTRY_KV_ID" --remote || true

@@ -3,6 +3,7 @@
 # קורא את families/<slug>.json, בונה תיקייה זמנית עם wrangler.toml משלה, ופורס ל-Cloudflare Pages.
 # קובץ ה-wrangler.toml נוצר רק בתיקייה הזמנית, כדי לא להשפיע על הפרויקט הקיים (myhome).
 set -euo pipefail
+: "${REGISTRY_KV_ID:?REGISTRY_KV_ID is required (the KV namespace of the admin center)}"
 slug="${1:?usage: deploy-family.sh <slug>}"
 cfg="families/$slug.json"
 [ -f "$cfg" ] || { echo "missing $cfg"; exit 1; }
@@ -26,8 +27,15 @@ database_id = "$d1_id"
 binding = "TASK_IMAGES"
 bucket_name = "$bucket"
 
+[[kv_namespaces]]
+binding = "REGISTRY"
+id = "$REGISTRY_KV_ID"
+
 [ai]
 binding = "AI"
+
+[vars]
+FAMILY_SLUG = "$slug"
 TOML
 (cd "$site" && npx -y wrangler@4 pages deploy --project-name "$project" --branch main --commit-dirty=true)
 rm -rf "$site"

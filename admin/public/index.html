@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>מרכז ניהול | בית נוצץ</title>
+<meta name="robots" content="noindex">
+<style>
+:root{--brand:#6944c4;--brand-d:#4a2fb0;--bg:#f4f2fb;--card:#fff;--line:#e4def7;--text:#2b2556;--muted:#6f6990;--ok:#1d7a4a;--warn:#9a5b00;--err:#a3243a}
+*{box-sizing:border-box}
+body{margin:0;font-family:Rubik,Arial,sans-serif;background:var(--bg);color:var(--text)}
+header{background:var(--brand);color:#fff;padding:18px 24px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+header h1{margin:0;font-size:22px}
+nav{display:flex;gap:8px}
+nav button{background:#ffffff26;color:#fff;border:0;border-radius:12px;padding:10px 16px;font:inherit;font-weight:700;cursor:pointer}
+nav button[aria-current="page"]{background:#fff;color:var(--brand-d)}
+main{max-width:1100px;margin:0 auto;padding:24px 16px 60px}
+h2{margin:0 0 14px;font-size:22px}
+h3{margin:22px 0 10px;font-size:17px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.spacer{flex:1}
+.btn{border:0;border-radius:12px;padding:11px 18px;font:inherit;font-weight:700;cursor:pointer;background:var(--brand);color:#fff}
+.btn.ghost{background:#fff;color:var(--brand-d);border:2px solid var(--line)}
+.btn.danger{background:#fff;color:var(--err);border:2px solid #f1c9d0}
+.btn:disabled{opacity:.5;cursor:default}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.card{background:var(--card);border-radius:18px;padding:18px;box-shadow:0 6px 24px #5542a614;border:1px solid var(--line)}
+.fam{cursor:pointer;text-align:right;font:inherit;color:inherit;width:100%}
+.fam:hover{border-color:#bfb2f0}
+.fam strong{font-size:18px;display:block}
+.small{font-size:13px;color:var(--muted)}
+.badge{display:inline-block;font-size:12px;font-weight:700;border-radius:20px;padding:3px 10px}
+.b-active{background:#e3f5ea;color:var(--ok)}.b-paused{background:#fff1dc;color:var(--warn)}.b-provisioning{background:#ebe5ff;color:var(--brand-d)}.b-error{background:#fde7eb;color:var(--err)}
+label{display:block;font-weight:700;font-size:14px;margin:12px 0 6px}
+input[type=text],input[type=number],textarea,select{width:100%;font:inherit;padding:11px 12px;border:2px solid var(--line);border-radius:12px;background:#fff;color:var(--text)}
+input:focus,textarea:focus{outline:none;border-color:#7a5ce6}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:0 16px}
+.kid{display:grid;grid-template-columns:1fr 90px 44px;gap:8px;margin-bottom:8px}
+.kid button{border:0;background:#f6f3ff;border-radius:10px;cursor:pointer;font-size:18px;color:var(--err)}
+.toggles{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+.toggle{display:flex;align-items:center;gap:10px;background:#faf8ff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-weight:500;margin:0}
+.toggle input{width:20px;height:20px;accent-color:var(--brand)}
+.msg{margin-top:12px;padding:12px;border-radius:12px;display:none}
+.msg.show{display:block}.msg.ok{background:#e3f5ea;color:var(--ok)}.msg.err{background:#fde7eb;color:var(--err)}
+.secret{background:#17142b;color:#fff;border-radius:16px;padding:18px;margin-top:14px}
+.secret code{font-size:22px;letter-spacing:1px;background:#2c2850;padding:4px 10px;border-radius:8px;direction:ltr;display:inline-block}
+.qr{background:#fff;padding:10px;border-radius:12px;display:inline-block;margin-top:10px}
+.keys{display:grid;gap:6px;margin-top:10px}
+.empty{text-align:center;color:var(--muted);padding:40px}
+a{color:var(--brand-d)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+<h1>מרכז ניהול בית נוצץ</h1>
+<nav aria-label="ניווט">
+<button type="button" id="tabFamilies" aria-current="page" onclick="show('families')">משפחות</button>
+<button type="button" id="tabTemplate" onclick="show('template')">טמפלייט ברירת מחדל</button>
+</nav>
+</header>
+<main>
+
+<section id="families">
+<div class="row"><h2>משפחות</h2><span class="spacer"></span><button type="button" class="btn" onclick="openNew()">+ משפחה חדשה</button></div>
+<div id="familyList" class="grid"><div class="empty">טוען…</div></div>
+</section>
+
+<section id="family" hidden>
+<div class="row"><button type="button" class="btn ghost" onclick="show('families')">→ חזרה לרשימה</button><span class="spacer"></span><span id="famBadge"></span></div>
+<div class="card" style="margin-top:14px">
+<div class="row"><h2 id="famTitle" style="margin:0"></h2><span class="spacer"></span><a id="famLink" target="_blank" rel="noopener"></a></div>
+<div id="famProvision" class="msg"></div>
+<div class="two">
+<div><label for="fName">שם המשפחה</label><input type="text" id="fName" maxlength="60"></div>
+<div><label>שם משתמש לכניסה</label><input type="text" id="fUser" disabled></div>
+</div>
+<h3>ילדים</h3>
+<p class="small">מזהה של ילד קיים לא משתנה, כך שהנקודות שלו נשמרות. ילד שמוסר מהרשימה נעלם מהמסכים, אבל הנתונים שלו נשארים.</p>
+<div id="fKids"></div>
+<button type="button" class="btn ghost" onclick="addKid('fKids')">+ ילד</button>
+<h3>פיצ'רים</h3>
+<div id="fFeatures" class="toggles"></div>
+<div class="two"><div><label for="fAi">מגבלת תמונות AI ליום</label><input type="number" id="fAi" min="0" max="1000"></div>
+<div><label for="fStatus">מצב</label><select id="fStatus"><option value="active">פעילה</option><option value="paused">מושהית (המשפחה לא יכולה להיכנס)</option></select></div></div>
+<label for="fNotes">הערות פנימיות</label><textarea id="fNotes" rows="2" maxlength="500"></textarea>
+<div class="row" style="margin-top:18px"><button type="button" class="btn" id="saveFamBtn" onclick="saveFamily()">שמירה</button><span class="small">שינויים מגיעים למשפחה תוך כחצי דקה.</span><span class="spacer"></span><button type="button" class="btn ghost" onclick="showQr()">קוד QR לאפליקציה</button><button type="button" class="btn danger" onclick="resetPassword()">איפוס סיסמה</button></div>
+<div id="famMsg" class="msg"></div>
+<div id="famSecret"></div>
+</div>
+</section>
+
+<section id="newFamily" hidden>
+<div class="row"><button type="button" class="btn ghost" onclick="show('families')">→ חזרה לרשימה</button></div>
+<div class="card" style="margin-top:14px">
+<h2>משפחה חדשה</h2>
+<div class="two">
+<div><label for="nName">שם המשפחה (כפי שיוצג)</label><input type="text" id="nName" maxlength="60" placeholder="משפחת כהן"></div>
+<div><label for="nSlug">מזהה באנגלית (גם לכתובת)</label><input type="text" id="nSlug" dir="ltr" maxlength="30" placeholder="cohen" oninput="slugHint()"><div class="small" id="nAddr"></div></div>
+<div><label for="nUser">שם משתמש לכניסה</label><input type="text" id="nUser" dir="ltr" maxlength="100" placeholder="אותו דבר כמו המזהה"></div>
+<div><label for="nDomain">כתובת (לא חובה)</label><input type="text" id="nDomain" dir="ltr" placeholder="ריק = <מזהה>.myhome.helpsec.net"></div>
+</div>
+<h3>ילדים</h3>
+<div id="nKids"></div>
+<button type="button" class="btn ghost" onclick="addKid('nKids')">+ ילד</button>
+<h3>פיצ'רים</h3>
+<div id="nFeatures" class="toggles"></div>
+<div class="two"><div><label for="nAi">מגבלת תמונות AI ליום</label><input type="number" id="nAi" min="0" max="1000"></div></div>
+<label class="toggle" style="margin-top:14px"><input type="checkbox" id="nTemplate" checked> להתחיל מהטמפלייט (משימות, פרסים והגדרות)</label>
+<label for="nNotes">הערות פנימיות</label><textarea id="nNotes" rows="2" maxlength="500"></textarea>
+<div class="row" style="margin-top:18px"><button type="button" class="btn" id="createBtn" onclick="createFamily()">הקמת המשפחה</button><span class="small">ההקמה לוקחת כ-3 דקות.</span></div>
+<div id="newMsg" class="msg"></div>
+<div id="newSecret"></div>
+</div>
+</section>
+
+<section id="template" hidden>
+<h2>טמפלייט ברירת מחדל</h2>
+<p class="small">מה שמשפחה חדשה מקבלת. שינוי כאן לא משפיע על משפחות קיימות.</p>
+<div class="card">
+<h3 style="margin-top:0">פיצ'רים דלוקים כברירת מחדל</h3>
+<div id="tFeatures" class="toggles"></div>
+<div class="two"><div><label for="tAi">מגבלת תמונות AI ליום</label><input type="number" id="tAi" min="0" max="1000"></div></div>
+<h3>תוכן (משימות, פרסים, הגדרות)</h3>
+<p class="small" id="tKeys"></p>
+<button type="button" class="btn" onclick="saveTemplate(false)">שמירת פיצ'רים ומגבלה</button>
+<div id="tMsg" class="msg"></div>
+</div>
+<div class="card" style="margin-top:16px">
+<h3 style="margin-top:0">בניית התוכן ממשפחה קיימת</h3>
+<p class="small">קורא את ההגדרות של משפחה קיימת (למשל האתר המקורי) ומציג מה יש בהן. נתונים אישיים והיסטוריה מסומנים מראש להשארה בחוץ. שיוך לילדים מסוימים מתאפס תמיד.</p>
+<label for="tD1">מזהה מסד הנתונים (D1) של המשפחה המקורית</label>
+<input type="text" id="tD1" dir="ltr" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx">
+<div class="row" style="margin-top:12px"><button type="button" class="btn ghost" onclick="importTemplate()">קריאת ההגדרות</button></div>
+<div id="tImport"></div>
+</div>
+</section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+const STATUS={active:['פעילה','b-active'],paused:['מושהית','b-paused'],provisioning:['בהקמה','b-provisioning'],error:['תקלה בהקמה','b-error']};
+let FEATURES=[],TEMPLATE=null,CURRENT=null,IMPORTED=null,poll=null;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function api(path,opt={}){const r=await fetch(path,{...opt,headers:{'content-type':'application/json'},body:opt.body?JSON.stringify(opt.body):undefined});const j=await r.json().catch(()=>({error:'תשובה לא תקינה ('+r.status+')'}));if(!r.ok)throw Error(j.error||('שגיאה '+r.status));return j}
+function msg(id,text,ok){const el=$(id);el.textContent=text;el.className='msg show '+(ok?'ok':'err')}
+function show(view){for(const s of ['families','family','newFamily','template'])$(s).hidden=s!==view;$('tabFamilies').setAttribute('aria-current',view==='template'?'false':'page');$('tabTemplate').setAttribute('aria-current',view==='template'?'page':'false');if(view==='families')loadFamilies();if(view==='template')loadTemplate();if(view!=='families'&&poll){clearInterval(poll);poll=null}}
+function badge(s){const [t,c]=STATUS[s]||[s,''];return '<span class="badge '+c+'">'+esc(t)+'</span>'}
+function siteUrl(f){return f.url||('https://'+(f.domain&&f.domain!=='none'?f.domain:'myhome-'+f.slug+'.pages.dev'))}
+
+async function loadMeta(){if(TEMPLATE)return;const j=await api('/api/template');FEATURES=j.featureNames;TEMPLATE=j.template;$('tD1').value=j.sourceD1||''}
+async function loadFamilies(){
+ try{await loadMeta();const {families}=await api('/api/families');
+  $('familyList').innerHTML=families.length?families.map(f=>'<button type="button" class="card fam" onclick="openFamily(\''+esc(f.slug)+'\')"><div class="row"><strong>'+esc(f.name)+'</strong><span class="spacer"></span>'+badge(f.status)+'</div><div class="small" dir="ltr" style="text-align:right;margin:6px 0">'+esc(f.domain||f.slug)+'</div><div class="small">'+f.children.length+' ילדים · '+Object.values(f.features||{}).filter(Boolean).length+'/'+FEATURES.length+' פיצ\'רים</div></button>').join(''):'<div class="empty">עדיין אין משפחות. לחצו "משפחה חדשה".</div>';
+  if(families.some(f=>f.status==='provisioning')&&!poll)poll=setInterval(loadFamilies,15000);
+  if(!families.some(f=>f.status==='provisioning')&&poll){clearInterval(poll);poll=null}
+ }catch(e){$('familyList').innerHTML='<div class="empty">'+esc(e.message)+'</div>'}}
+
+function kidRow(k={}){return '<div class="kid" data-id="'+esc(k.id||'')+'"><input type="text" aria-label="שם הילד" placeholder="שם" value="'+esc(k.name||'')+'" maxlength="40"><input type="number" aria-label="גיל" placeholder="גיל" min="0" max="25" value="'+esc(k.age??'')+'"><button type="button" aria-label="הסרת ילד" onclick="this.parentElement.remove()">×</button></div>'}
+function addKid(box){$(box).insertAdjacentHTML('beforeend',kidRow())}
+function readKids(box){return [...$(box).querySelectorAll('.kid')].map(r=>({id:r.dataset.id||undefined,name:r.children[0].value.trim(),age:Number(r.children[1].value)||0})).filter(k=>k.name)}
+function toggles(box,values){$(box).innerHTML=FEATURES.map(([k,label])=>'<label class="toggle"><input type="checkbox" data-f="'+k+'" '+(values?.[k]!==false?'checked':'')+'> '+esc(label)+'</label>').join('')}
+function readToggles(box){const o={};for(const i of $(box).querySelectorAll('input[data-f]'))o[i.dataset.f]=i.checked;return o}
+
+async function openFamily(slug){
+ show('family');$('famMsg').className='msg';$('famSecret').innerHTML='';
+ const {family:f}=await api('/api/families/'+encodeURIComponent(slug));CURRENT=f;
+ $('famTitle').textContent=f.name;$('famBadge').innerHTML=badge(f.status);
+ $('famLink').href=siteUrl(f);$('famLink').textContent=siteUrl(f).replace('https://','');
+ $('fName').value=f.name;$('fUser').value=f.username;$('fNotes').value=f.notes||'';$('fAi').value=f.limits?.aiImagesPerDay??20;
+ $('fStatus').value=f.status==='paused'?'paused':'active';$('fStatus').disabled=!['active','paused'].includes(f.status);
+ $('fKids').innerHTML=f.children.map(kidRow).join('');toggles('fFeatures',f.features);
+ const p=$('famProvision');
+ if(f.status==='error'){p.className='msg show err';p.innerHTML='ההקמה נכשלה. '+(f.provisionError&&f.provisionError.startsWith('http')?'<a href="'+esc(f.provisionError)+'" target="_blank" rel="noopener">פרטי התקלה</a>':esc(f.provisionError||''))+' <button type="button" class="btn ghost" onclick="retryProvision()">לנסות שוב</button>'}
+ else if(f.status==='provisioning'){p.className='msg show ok';p.textContent='המשפחה בהקמה. זה לוקח כ-3 דקות.'}
+ else p.className='msg'}
+
+async function saveFamily(){
+ const b=$('saveFamBtn');b.disabled=true;
+ try{const body={name:$('fName').value,children:readKids('fKids'),features:readToggles('fFeatures'),limits:{aiImagesPerDay:Number($('fAi').value)},notes:$('fNotes').value};
+  if(['active','paused'].includes(CURRENT.status))body.status=$('fStatus').value;
+  const {family}=await api('/api/families/'+CURRENT.slug,{method:'PUT',body});CURRENT=family;$('fKids').innerHTML=family.children.map(kidRow).join('');$('famBadge').innerHTML=badge(family.status);$('famTitle').textContent=family.name;msg('famMsg','נשמר',true)}
+ catch(e){msg('famMsg',e.message,false)}finally{b.disabled=false}}
+
+function secretBox(target,f,username,password){
+ const url=siteUrl(f);
+ $(target).innerHTML='<div class="secret"><div><strong>פרטי כניסה ל'+esc(f.name)+'</strong> (מוצגים פעם אחת בלבד, שמרו ושלחו למשפחה)</div><p>כתובת: <span dir="ltr">'+esc(url)+'</span></p><p>שם משתמש: <code>'+esc(username)+'</code></p>'+(password?'<p>סיסמה: <code>'+esc(password)+'</code></p>':'')+'<div class="qr" id="'+target+'Qr" aria-label="קוד QR להגדרת האפליקציה" role="img"></div><p class="small" style="color:#d8d3f2">סריקה באפליקציית בית נוצץ מגדירה את המשפחה אוטומטית.</p></div>';
+ if(window.QRCode)new QRCode($(target+'Qr'),{text:url,width:180,height:180,correctLevel:QRCode.CorrectLevel.M})}
+function showQr(){secretBox('famSecret',CURRENT,CURRENT.username,'')}
+async function resetPassword(){
+ if(!confirm('לאפס את הסיסמה של '+CURRENT.name+'? כל המכשירים של המשפחה יצטרכו להתחבר מחדש.'))return;
+ try{const {password,username}=await api('/api/families/'+CURRENT.slug+'/password',{method:'POST'});secretBox('famSecret',CURRENT,username,password);msg('famMsg','הסיסמה אופסה',true)}catch(e){msg('famMsg',e.message,false)}}
+async function retryProvision(){try{await api('/api/families/'+CURRENT.slug+'/provision',{method:'POST'});openFamily(CURRENT.slug)}catch(e){msg('famMsg',e.message,false)}}
+
+async function openNew(){
+ await loadMeta();show('newFamily');for(const id of ['nName','nSlug','nUser','nDomain','nNotes'])$(id).value='';
+ $('nKids').innerHTML=kidRow()+kidRow();toggles('nFeatures',TEMPLATE.features);$('nAi').value=TEMPLATE.limits?.aiImagesPerDay??20;
+ $('nTemplate').checked=(TEMPLATE.keys||[]).length>0;$('nTemplate').disabled=!(TEMPLATE.keys||[]).length;
+ $('newMsg').className='msg';$('newSecret').innerHTML='';$('createBtn').disabled=false;slugHint()}
+function slugHint(){const s=$('nSlug').value.trim().toLowerCase();$('nAddr').textContent=s?('הכתובת: '+s+'.myhome.helpsec.net'):''}
+async function createFamily(){
+ const b=$('createBtn');b.disabled=true;
+ try{const body={name:$('nName').value,slug:$('nSlug').value.trim().toLowerCase(),username:$('nUser').value.trim()||$('nSlug').value.trim().toLowerCase(),domain:$('nDomain').value.trim(),children:readKids('nKids'),features:readToggles('nFeatures'),limits:{aiImagesPerDay:Number($('nAi').value)},applyTemplate:$('nTemplate').checked,notes:$('nNotes').value};
+  const r=await api('/api/families',{method:'POST',body});
+  secretBox('newSecret',r.family,r.family.username,r.password);
+  msg('newMsg',r.provision.ok?'המשפחה נוצרה וההקמה התחילה. אפשר לעקוב ברשימת המשפחות.':'המשפחה נשמרה, אבל ההקמה לא התחילה: '+r.provision.error,r.provision.ok)}
+ catch(e){msg('newMsg',e.message,false);b.disabled=false}}
+
+async function loadTemplate(){
+ TEMPLATE=null;await loadMeta();toggles('tFeatures',TEMPLATE.features);$('tAi').value=TEMPLATE.limits?.aiImagesPerDay??20;
+ $('tKeys').textContent=TEMPLATE.keys.length?('כלול כרגע: '+TEMPLATE.keys.join(', ')+(TEMPLATE.updatedAt?' · עודכן '+new Date(TEMPLATE.updatedAt).toLocaleString('he-IL'):'')):'אין עדיין תוכן. משפחה חדשה תתחיל ריקה, עם המשימות שמובנות באתר.'}
+async function saveTemplate(withState){
+ try{const body={features:readToggles('tFeatures'),limits:{aiImagesPerDay:Number($('tAi').value)}};
+  if(withState){const keys=[...document.querySelectorAll('#tImport input[data-k]:checked')].map(i=>i.dataset.k);body.state=Object.fromEntries(keys.map(k=>[k,IMPORTED[k]]));body.source={d1:$('tD1').value.trim(),at:new Date().toISOString()}}
+  await api('/api/template',{method:'PUT',body});msg('tMsg','הטמפלייט נשמר',true);TEMPLATE=null;loadTemplate();if(withState)$('tImport').innerHTML=''}
+ catch(e){msg('tMsg',e.message,false)}}
+async function importTemplate(){
+ $('tImport').innerHTML='<p class="small">קורא…</p>';
+ try{const r=await api('/api/template/import',{method:'POST',body:{d1_id:$('tD1').value.trim()}});IMPORTED=r.state;
+  $('tImport').innerHTML='<p class="small">סמנו מה ייכנס לטמפלייט. מה שלא מסומן נשאר בחוץ.</p><div class="keys">'+r.keys.map(k=>'<label class="toggle"><input type="checkbox" data-k="'+esc(k.key)+'" '+(k.suggested?'checked':'')+'> <span dir="ltr">'+esc(k.key)+'</span> <span class="small">'+(k.count!=null?k.count+' פריטים':esc(k.type))+(k.suggested?'':' · נתונים אישיים/היסטוריה')+'</span></label>').join('')+'</div><div class="row" style="margin-top:12px"><button type="button" class="btn" onclick="saveTemplate(true)">שמירה כטמפלייט</button></div>'}
+ catch(e){$('tImport').innerHTML='<div class="msg show err">'+esc(e.message)+'</div>'}}
+
+loadFamilies();
+</script>
+</body>
+</html>

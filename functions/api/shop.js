@@ -1,5 +1,5 @@
 const reply=(x,s=200)=>new Response(JSON.stringify(x),{status:s,headers:{"content-type":"application/json;charset=utf-8","cache-control":"no-store"}});
-const familyKids=env=>{try{const c=JSON.parse(env.FAMILY_CONFIG||'{}');return Array.isArray(c.children)?c.children.map(k=>String(k.id)).filter(Boolean):[]}catch{return []}};
+const familyKids=(env,data)=>{try{const c=data?.family||JSON.parse(env.FAMILY_CONFIG||'{}');return Array.isArray(c.children)?c.children.map(k=>String(k.id)).filter(Boolean):[]}catch{return []}};
 let kids=[];
 const base={bed:10,toys:10,clothes:12,laundry:8,books:10,desk:12,living:15,dishes:12,sweep:15,wipe:15,vacuum:15};
 const featureKeys=['mysteryBoxes','vip','savingsGoals','promotions','inventoryDelivery','familyExperiences','siblingGifts','childEligibility'];
@@ -14,7 +14,7 @@ function total(s,id){
  const points=(Number(s.bankedPoints?.[id])||0)+Math.max(0,earned-(Number(s.pointBaseline?.[id])||0));
  return points+(s.bankLedger||[]).filter(t=>t.child===id&&t.status==='posted').reduce((n,t)=>n+(Number(t.checking)||0),0);
 }
-export async function onRequest({request,env}){kids=familyKids(env);
+export async function onRequest({request,env,data}){kids=familyKids(env,data);
  if(!env.HOME_DB)return reply({error:'Database unavailable'},503);
  const db=env.HOME_DB;
  const row=await db.prepare('SELECT data,revision FROM app_state WHERE id=1').first();

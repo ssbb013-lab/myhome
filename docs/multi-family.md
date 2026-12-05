@@ -1,41 +1,57 @@
 # בית נוצץ למשפחות נוספות
 
-כל משפחה מקבלת התקנה נפרדת ב-Cloudflare: אתר (Pages), מסד נתונים (D1), תמונות (R2) וסיסמה משלה.
-הקוד אחד לכולם. פרטי המשפחה (שם וילדים) לא נמצאים בקוד - הם במשתנה `FAMILY_CONFIG` של כל התקנה.
+כל משפחה מקבלת התקנה נפרדת ב-Cloudflare: אתר (Pages), מסד נתונים (D1) ותמונות (R2).
+הקוד אחד לכולם. **מרכז הניהול** (`admin/`) מנהל את כל המשפחות: שם וילדים, פיצ'רים, מגבלות, סיסמה, השהיה וטמפלייט.
 
-## פעם אחת: סודות ב-GitHub
+## מה לא משתנה באתר המקורי (myhome.helpsec.net)
 
-Settings ← Secrets and variables ← Actions:
+האתר המקורי לא מחובר למרכז הניהול. הוא ממשיך לעבוד כמו היום, עם תוספת אחת:
+**לפני מיזוג ל-main** מוסיפים לו את המשתנה `FAMILY_CONFIG` (שם המשפחה והילדים, עם המזהים הקיימים).
+כל הפיצ'רים בו נשארים דלוקים, הכניסה והנתונים כמו קודם.
 
-| סוד | מה |
+## איך זה בנוי
+
+| רכיב | איפה |
 |---|---|
-| `CLOUDFLARE_ACCOUNT_ID` | מזהה החשבון ב-Cloudflare |
-| `CLOUDFLARE_API_TOKEN` | טוקן עם הרשאות Account: Cloudflare Pages Edit, D1 Edit, Workers R2 Storage Edit. ולכתובות אוטומטיות: Zone helpsec.net - DNS Edit |
+| הגדרות כל המשפחות | Cloudflare KV בשם `myhome-registry` (חיבור `REGISTRY`) |
+| מרכז הניהול | פרויקט Pages `myhome-admin`, מוגן ב-Cloudflare Access |
+| משפחה | פרויקט Pages `myhome-<slug>` + D1 `myhome-<slug>` + R2 `myhome-<slug>-images` |
+| הקמה | GitHub Actions `New family` (מופעל אוטומטית ממרכז הניהול) |
+| עדכון קוד | `Deploy all families` (כל שינוי ב-main), `Deploy admin center` (שינוי ב-admin/) |
 
-## הקמת משפחה חדשה
+כל משפחה קוראת את ההגדרות שלה מ-KV לפי `FAMILY_SLUG`. שינוי במרכז הניהול מגיע אליה תוך כחצי דקה, בלי פריסה.
+פיצ'ר כבוי מוסתר במסכים **ונחסם בשרת**. הסיסמה נשמרת מגובבת בלבד (PBKDF2), ואיפוס סיסמה מנתק את כל המכשירים.
 
-Actions ← **New family** ← Run workflow, וממלאים:
+## הקמה חד-פעמית
 
-- **slug** - מזהה באנגלית, לדוגמה `cohen` (ישמש גם לכתובת `cohen.helpsec.net`)
-- **family_name** - לדוגמה `משפחת כהן`
-- **children** - `דני:8, נועה:5, יוסי:2`
-- **username** - שם משתמש משפחתי
+1. **KV:** ב-Cloudflare ← Storage & Databases ← KV ← Create, בשם `myhome-registry`. מעתיקים את ה-ID.
+2. **סודות ב-GitHub** (Settings ← Secrets and variables ← Actions):
 
-אחרי כ-2 דקות: בעמוד הריצה יש קובץ `family-cohen-login` עם הכתובת, שם המשתמש והסיסמה (נמחק אחרי יום - שמרו ושלחו למשפחה).
+   | סוד | מה |
+   |---|---|
+   | `CLOUDFLARE_ACCOUNT_ID` | מזהה החשבון |
+   | `CLOUDFLARE_API_TOKEN` | הרשאות Account: Cloudflare Pages Edit, D1 Edit, Workers R2 Storage Edit, Workers KV Storage Edit. וגם Zone helpsec.net: DNS Edit |
+   | `REGISTRY_KV_ID` | ה-ID מסעיף 1 |
 
-## עדכונים
+3. **מרכז הניהול:** Actions ← `Deploy admin center` ← Run workflow. נוצר הפרויקט `myhome-admin`.
+4. **כתובת והגנה:** מוסיפים לפרויקט `myhome-admin` את הכתובת `admin.myhome.helpsec.net`, ובונים ב-Cloudflare Zero Trust ← Access ← Applications אפליקציה מסוג Self-hosted לכתובת הזו **ולכתובת myhome-admin.pages.dev**, עם מדיניות Allow למייל שלך. מעתיקים את ה-Application Audience (AUD).
+5. **סודות של מרכז הניהול** (בפרויקט `myhome-admin` ← Settings ← Variables and Secrets, כולם מסוג Secret):
 
-כל שינוי שנכנס ל-main נפרס אוטומטית לכל המשפחות (`Deploy all families`).
-האתר המקורי (myhome.helpsec.net) ממשיך להתעדכן כמו היום, דרך החיבור הקיים של Cloudflare Pages ל-GitHub.
+   | שם | מה |
+   |---|---|
+   | `ACCESS_TEAM_DOMAIN` | למשל `helpsec.cloudflareaccess.com` |
+   | `ACCESS_AUD` | ה-AUD מסעיף 4 |
+   | `ADMIN_EMAILS` | המיילים המורשים, מופרדים בפסיק |
+   | `GITHUB_TOKEN` | Fine-grained token לריפו `myhome` בלבד, הרשאת Actions: Read and write |
+   | `CF_API_TOKEN`, `CF_ACCOUNT_ID` | לקריאת הטמפלייט מהמשפחה המקורית: טוקן עם D1 Read בלבד |
+   | `SOURCE_D1_ID` | (לא חובה) מזהה ה-D1 של האתר המקורי, ממולא מראש במסך הטמפלייט |
 
-## שינוי ילדים במשפחה קיימת
+   ואז שוב `Deploy admin center`, כדי שהסודות ייכנסו לתוקף.
 
-Cloudflare ← Workers & Pages ← `myhome-<slug>` ← Settings ← Variables and Secrets ← `FAMILY_CONFIG`, ואז פריסה מחדש (Deploy all families).
+## עבודה שוטפת
 
-פורמט:
+- **משפחה חדשה:** מרכז הניהול ← משפחה חדשה. מקבלים מיד סיסמה וקוד QR, וההקמה מסתיימת תוך כ-3 דקות.
+- **פיצ'רים, ילדים, השהיה:** עמוד המשפחה ← שמירה.
+- **טמפלייט:** מסך הטמפלייט ← "קריאת ההגדרות" מהמשפחה המקורית ← מסמנים מה נכנס ← שמירה. נתונים אישיים והיסטוריה מסומנים מראש להשארה בחוץ, ושיוך לילדים מתאפס.
 
-```json
-{"name":"משפחת כהן","children":[{"id":"kid1","name":"דני","age":8,"emoji":"🙂"}]}
-```
-
-**לא לשנות `id` של ילד קיים** - כל הנקודות וההיסטוריה שלו קשורות אליו. ילד חדש = id חדש.
+**לא לשנות מזהה של ילד קיים** - כל הנקודות וההיסטוריה שלו קשורות אליו. מרכז הניהול שומר על המזהים לבד.
