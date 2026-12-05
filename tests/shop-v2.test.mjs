@@ -8,7 +8,7 @@ function fixture(){
  const state={pin:'1234',kidPins:{moshi:'5678'},shopSettings:{enabled:true,children:['moshi']},shopProducts:[{id:'toy',name:'צעצוע',kind:'physical',price:6,active:true,unlimited:false,stock:1,children:[]}],shopOrders:[],bankedPoints:{moshi:10},records:{},bankLedger:[]};
  let revision=1;
  const db={prepare(sql){return {first:async()=>({data:JSON.stringify(state),revision}),bind(data,expected){return {run:async()=>{if(expected!==revision)return {meta:{changes:0}};Object.assign(state,JSON.parse(data));revision++;return {meta:{changes:1}}}}}}}};
- return {state,env:{HOME_DB:db}};
+ return {state,env:{HOME_DB:db,FAMILY_CONFIG:JSON.stringify({name:'משפחת בדיקה',children:[{id:'moshi',name:'בדיקה',age:10}]})}};
 }
 async function action(env,params){const request=new Request('https://example.com/api/shop',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(params)});const res=await onRequest({request,env});return {status:res.status,body:await res.json()}}
 test('pending request reserves physical stock; rejected request releases it',async()=>{

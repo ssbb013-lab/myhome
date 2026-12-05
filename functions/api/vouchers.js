@@ -1,5 +1,6 @@
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}});
-const childrenIds=new Set(["moshi","miri","racheli","chani","chayale","shrolik","shmili"]);
+const familyKids=env=>{try{const c=JSON.parse(env.FAMILY_CONFIG||'{}');return Array.isArray(c.children)?c.children.map(k=>String(k.id)).filter(Boolean):[]}catch{return []}};
+let childrenIds=new Set();
 const text=v=>typeof v==="string"?v:"";
 const eq=(a,b)=>{a=text(a);b=text(b);let d=a.length^b.length;for(let i=0;i<Math.max(a.length,b.length);i++)d|=(a.charCodeAt(i)||0)^(b.charCodeAt(i)||0);return d===0};
 const randomCode=()=>{let r=new Uint32Array(1);crypto.getRandomValues(r);return String(r[0]%100000000).padStart(8,"0")};
@@ -12,7 +13,7 @@ async function failOrLocked(db,key,bucket,failed=false){
 }
 async function attemptKey(req,secret){const ip=req.headers.get("cf-connecting-ip")||"unknown";const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(secret+"|vouchers|"+ip));return [...new Uint8Array(bytes)].slice(0,12).map(x=>x.toString(16).padStart(2,"0")).join("")}
 function voucherSafe(row){return {code:row.code,title:row.title,points:row.points,assigned_child:row.assigned_child,expires_at:row.expires_at,status:row.status,created_at:row.created_at,redeemed_by:row.redeemed_by,redeemed_at:row.redeemed_at,voided_at:row.voided_at}}
-export async function onRequest({request,env}){
+export async function onRequest({request,env}){childrenIds=new Set(familyKids(env));
  const db=env.HOME_DB;if(!db)return json({error:"מסד הנתונים אינו מחובר"},503);
  if(request.method==="GET"){
   const u=new URL(request.url);if(u.searchParams.get("view")!=="balances")return json({error:"Bad request"},400);
