@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">בית נוצץ</string>
+    <string name="hostName" translatable="false">myhome.helpsec.net</string>
+    <string name="launchUrl" translatable="false">https://myhome.helpsec.net/</string>
+</resources>
