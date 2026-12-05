@@ -1,0 +1,42 @@
+// בית נוצץ – אפליקציית WebView עצמאית ל-https://myhome.helpsec.net (לא פותחת דפדפן חיצוני)
+// הבנייה רצה ב-GitHub Actions (.github/workflows/android-apk.yml). מפתח החתימה מגיע מסודות הריפו בלבד.
+plugins { id 'com.android.application' }
+
+def keystorePath = System.getenv('ANDROID_KEYSTORE_PATH')
+
+android {
+    namespace 'net.helpsec.myhome.twa'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'net.helpsec.myhome.twa'
+        minSdk 24
+        targetSdk 34
+        versionCode((System.getenv('VERSION_CODE') ?: '1') as int)
+        versionName System.getenv('VERSION_NAME') ?: '1.0.0'
+    }
+
+    signingConfigs {
+        release {
+            if (keystorePath) {
+                storeFile file(keystorePath)
+                storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('ANDROID_KEY_ALIAS') ?: 'myhome'
+                keyPassword System.getenv('ANDROID_KEY_PASSWORD') ?: System.getenv('ANDROID_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (keystorePath) signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
