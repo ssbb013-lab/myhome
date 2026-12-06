@@ -1,7 +1,7 @@
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json;charset=utf-8","cache-control":"no-store"}});
 const validId=id=>/^[a-zA-Z0-9_-]{1,70}$/.test(id||"");
 function key(id,side,token){return "task-scenes/"+id+"/"+side+"-"+token+".jpg"}
-export async function onRequest({request,env}){
+export async function onRequest({request,env,data}){
  if(!env.TASK_IMAGES)return json({error:"אחסון R2 אינו מחובר"},503);
  const url=new URL(request.url);
  if(request.method==="GET"){
@@ -23,7 +23,7 @@ export async function onRequest({request,env}){
  const today=new Date().toISOString().slice(0,10);
  const limitKey="image-daily-"+today;
  const count=Number(await env.HOME_DB.prepare("SELECT count(*) as n FROM ai_image_usage WHERE day=?").bind(today).first().then(r=>r?.n).catch(()=>0));
- const configured=Number(state.aiDailyImageLimit);const dailyLimit=Number.isInteger(configured)&&configured>=1&&configured<=1000?configured:50;
+ const configured=Number(state.aiDailyImageLimit);let dailyLimit=Number.isInteger(configured)&&configured>=1&&configured<=1000?configured:50;const cap=data?.family?.limits?.aiImagesPerDay;if(Number.isInteger(cap)&&cap>=0)dailyLimit=Math.min(dailyLimit,cap);
  if(count>=dailyLimit)return json({error:"הגעת למגבלת "+dailyLimit+" תמונות ליום"},429);
  const scenes={
  bed:"A neatly made BED with a pillow, folded duvet and straight bedsheet in a children's bedroom",

@@ -7,12 +7,13 @@ function israelWeek(){
  const sunday=new Date(Date.UTC(Number(get('year')),Number(get('month'))-1,Number(get('day'))-day));
  return sunday.toISOString().slice(0,10);
 }
-export async function onRequest({request,env}){
+const familyKids=(env,data)=>{try{const c=data?.family||JSON.parse(env.FAMILY_CONFIG||'{}');return Array.isArray(c.children)?c.children.map(k=>String(k.id)).filter(Boolean):[]}catch{return []}};
+export async function onRequest({request,env,data}){
  if(!env.HOME_DB)return json({error:'Database unavailable'},503);
  if(request.method!=='POST')return json({error:'Method not allowed'},405);
  let input;try{input=await request.json()}catch{return json({error:'Invalid request'},400)}
  const child=String(input?.child||''),pin=String(input?.pin||'');
- if(!/^(moshi|miri|racheli|chani|chayale|shrolik|shmili)$/.test(child)||!/^[0-9]{4}$/.test(pin))return json({error:'Invalid credentials'},403);
+ if(!familyKids(env,data).includes(child)||!/^[0-9]{4}$/.test(pin))return json({error:'Invalid credentials'},403);
  const row=await env.HOME_DB.prepare('SELECT data FROM app_state WHERE id=1').first();
  const state=JSON.parse(row?.data||'{}');
  if(input.parent===true && input.action!=='issue'){

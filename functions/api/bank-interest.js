@@ -1,5 +1,6 @@
 const json=(x,s=200)=>new Response(JSON.stringify(x),{status:s,headers:{"content-type":"application/json;charset=utf-8","cache-control":"no-store"}});
-const kids=['moshi','miri','racheli','chani','chayale','shrolik','shmili'];
+const familyKids=(env,data)=>{try{const c=data?.family||JSON.parse(env.FAMILY_CONFIG||'{}');return Array.isArray(c.children)?c.children.map(k=>String(k.id)).filter(Boolean):[]}catch{return []}};
+let kids=[];
 function israelDay(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jerusalem',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())}
 function period(frequency){
  const d=israelDay();if(frequency==='monthly')return d.slice(0,7);
@@ -29,7 +30,7 @@ async function accrue(db){
  }
  return {error:'Concurrent update, please retry'};
 }
-export async function onRequest({request,env}){
+export async function onRequest({request,env,data}){kids=familyKids(env,data);
  if(!env.HOME_DB)return json({error:'Database unavailable'},503);const db=env.HOME_DB;
  if(request.method==='GET'){
   const r=await accrue(db);if(r.error)return json(r,409);

@@ -1,0 +1,42 @@
+name: Deploy all families
+
+# כל שינוי בקוד ב-main נפרס לכל המשפחות שב-families/. אפשר גם להריץ ידנית.
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "families/**"
+      - "admin/**"
+      - "android/**"
+      - "docs/**"
+      - "**.md"
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-families
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      REGISTRY_KV_ID: ${{ secrets.REGISTRY_KV_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy each family
+        run: |
+          shopt -s nullglob
+          files=(families/*.json)
+          if [ ${#files[@]} -eq 0 ]; then echo "No families yet"; exit 0; fi
+          [ -n "$CLOUDFLARE_API_TOKEN" ] || { echo "::error::CLOUDFLARE_API_TOKEN secret is missing"; exit 1; }
+          failed=0
+          for f in "${files[@]}"; do
+            slug=$(basename "$f" .json)
+            echo "::group::$slug"
+            ./scripts/deploy-family.sh "$slug" || { echo "::error::deploy failed: $slug"; failed=1; }
+            echo "::endgroup::"
+            echo "- $slug" >> "$GITHUB_STEP_SUMMARY"
+          done
+          exit $failed

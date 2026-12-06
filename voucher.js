@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  const ids=[["moshi","מושי"],["miri","מירי"],["racheli","רחלי"],["chani","חני"],["chayale","חיה׳לה"],["shrolik","שרוליק"],["shmili","שמילי"]];
+  const ids=((window.__FAMILY__&&window.__FAMILY__.children)||[]).map(c=>[String(c.id),String(c.name)]);
   const esc=s=>String(s??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
   const childName=id=>ids.find(x=>x[0]===id)?.[1]||id||"-";
   const fmt=stamp=>stamp?new Intl.DateTimeFormat("he-IL",{dateStyle:"short",timeStyle:"short",timeZone:"Asia/Jerusalem"}).format(new Date(stamp.replace(" ","T")+"Z")):"-";
